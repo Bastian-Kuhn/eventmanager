@@ -309,8 +309,9 @@ def settings(slug):
             section.logo_image.replace(logo, content_type='image/png', filename='logo.png')
         old_members = section.member_count
         for field in ('name', 'member_count', 'nav_background_color', 'homepage_link',
-                      'media_consent_text'):
+                      'media_consent_text', 'cancellation_terms_text'):
             setattr(section, field, getattr(form, field).data or None)
+        section.guide_mail_cc = (form.guide_mail_cc.data or '').strip() or None
         if form.own_mail.data:
             for field in ('mail_server', 'mail_username', 'mail_sender'):
                 setattr(section, field, (getattr(form, field).data or '').strip() or None)
@@ -323,6 +324,7 @@ def settings(slug):
             section.mail_sender = None
             section.mail_use_tls = False
         section.require_approval = bool(form.require_approval.data)
+        section.require_event_approval = bool(form.require_event_approval.data)
         for field in NOTIFY_FIELDS:
             setattr(section, field, bool(getattr(form, field).data))
         section.event_categories_full = [

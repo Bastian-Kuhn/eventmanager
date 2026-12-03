@@ -89,7 +89,13 @@ class SettingsForm(FlaskForm):
     categories = FieldList(FormField(CategoryForm), label="Kategorien")
     media_consent_text = TextAreaField("Einwilligungstext Foto/Video (HTML, leer = Standardtext)",
                                        validators=[Optional(), max_length(20000)], render_kw={'rows': 8})
+    cancellation_terms_text = TextAreaField("Stornobedingungen (HTML, leer = keine)",
+                                            validators=[Optional(), max_length(20000)], render_kw={'rows': 8})
     require_approval = BooleanField("Neue Mitglieder erst nach Freigabe durch die Admins")
+    require_event_approval = BooleanField("Neue Touren erst nach Freigabe durch die Admins")
+    guide_mail_cc = StringField("Kopie aller Mails an Tourenleiter an (leer = keine)",
+                                validators=[Optional(), Email(), max_length(EMAIL_MAX)],
+                                render_kw={'maxlength': EMAIL_MAX, 'inputmode': 'email'})
     notify_guide_booking = BooleanField("Tourenleiter bei jeder neuen Anmeldung")
     notify_booking_received = BooleanField("Teilnehmer: Anmeldung ist eingegangen und wird geprüft")
     notify_confirmed = BooleanField("Teilnehmer: Tourenleiter hat die Anmeldung bestätigt")

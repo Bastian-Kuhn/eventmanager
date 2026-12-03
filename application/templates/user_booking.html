@@ -72,6 +72,9 @@
         <span class="small">Bitte bei Überweisungen als Verwendungszweck angeben.</span>
     </div>
     {% endif %}
+    {% if terms_accepted %}
+    <p class="text-muted">Stornobedingungen akzeptiert am {{ terms_accepted.strftime('%d.%m.%Y um %H:%M') }}.</p>
+    {% endif %}
     {% if is_viewing_other_user %}
     <div class="alert alert-warning" role="alert">
         <strong>Guide-Ansicht:</strong> Du betrachtest die Buchung von {{ target_user.first_name }} {{ target_user.last_name }}.

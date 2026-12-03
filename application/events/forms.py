@@ -3,7 +3,7 @@ from wtforms import StringField, PasswordField, RadioField, SubmitField, Boolean
                     TextAreaField, DateField, DateTimeLocalField, SelectField, FieldList, FormField, \
                     IntegerField, FloatField
 from wtforms.widgets import TextArea
-from wtforms.validators import InputRequired, Email, EqualTo, ValidationError, Optional, Length
+from wtforms.validators import InputRequired, Email, EqualTo, ValidationError, Optional, Length, NumberRange
 from flask import current_app
 from application.events.models import difficulties, Ticket, CustomField, event_types
 from application import app
@@ -77,6 +77,10 @@ class EventForm(FlaskForm):
     altitude_difference= IntegerField("Höhenmeter", default=0)
     custom_fields = FieldList(FormField(EventCustomField), min_entries=1)
     tickets = FieldList(FormField(TicketForm), min_entries=2)
+    payment_reminder_days = IntegerField(
+        "Zahlungserinnerung Tage vor Beginn (leer = keine)",
+        validators=[Optional(), NumberRange(min=1, max=365, message="Bitte 1 bis 365 Tage")],
+        render_kw={'min': 1, 'max': 365, 'inputmode': 'numeric'})
     members_only = BooleanField("Nur für Mitglieder dieser Sektion (nicht mit Partnersektionen teilen)")
     add_guide = BooleanField("Mich beim speichern als verantwortlichen eintragen")
 

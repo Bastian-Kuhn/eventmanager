@@ -1,0 +1,9 @@
+{% extends 'email/_layout.html' %}
+{% block content %}
+<p>{{ creator.first_name }} {{ creator.last_name }} hat die Tour <strong>{{ event.event_name }}</strong>{% if event.start_date %} am {{ event.start_date.strftime('%d.%m.%Y') }}{% endif %}
+angelegt. Sie ist erst sichtbar und buchbar, wenn ein Admin sie freigibt.</p>
+
+{% set link = url_for('EVENTS.page_details', event_id=event.id, _external=True) %}
+<p>Freigeben kannst du sie auf der Tourseite:<br>
+<a href="{{ link }}">{{ link }}</a></p>
+{% endblock %}

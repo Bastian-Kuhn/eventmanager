@@ -56,6 +56,8 @@ class Section(db.Document):
 
     # HTML der Foto-/Video-Einwilligung, leer = Standardtext (DAV Kampenwand)
     media_consent_text = db.StringField()
+    # HTML der Stornobedingungen. Gesetzt muessen Teilnehmer sie bei der Anmeldung akzeptieren
+    cancellation_terms_text = db.StringField()
 
     # Abrechnung (nur Sektionen aus dem Portal). Ohne trial_until laeuft die
     # Sektion ohne Abrechnung, so wie alle, die ein globaler Admin anlegt.
@@ -74,6 +76,11 @@ class Section(db.Document):
 
     # Neue Konten (auch aus Partnersektionen) erst nach Freigabe durch die Admins
     require_approval = db.BooleanField(default=False)
+    # Neue Touren erscheinen erst nach Freigabe durch die Admins (Touren der Admins sofort)
+    require_event_approval = db.BooleanField(default=False)
+
+    # Kopie aller Mails an die Tourenleiter, z.B. an die Geschaeftsstelle
+    guide_mail_cc = db.StringField()
 
     # Mails zur Tourenanmeldung, einzeln abschaltbar (siehe NOTIFY_FIELDS)
     notify_guide_booking = db.BooleanField(default=True)

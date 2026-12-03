@@ -13,7 +13,7 @@ from application.events import views
 class EventListFilterTest(unittest.TestCase):
 
     def list_events(self, url):
-        """Ruft page_list per GET auf und liefert die Argumente von Event.objects"""
+        """Ruft page_list per GET auf und liefert die Argumente von Event.objects als Text"""
         user = mock.MagicMock(is_authenticated=False)
         with app.test_request_context(url), \
              mock.patch.object(views, 'current_user', user), \
@@ -21,20 +21,17 @@ class EventListFilterTest(unittest.TestCase):
              mock.patch.object(views, 'render_template'), \
              mock.patch.object(views.Event, 'objects') as objects:
             views.page_list()
-        return objects.call_args
+        return repr(objects.call_args)
 
     def test_first_visit_shows_only_future(self):
-        args, _ = self.list_events('/')
-        self.assertTrue(args, "Ohne Filter gilt 'Zukünftige'")
+        self.assertIn('end_date', self.list_events('/'), "Ohne Filter gilt 'Zukünftige'")
 
     def test_submitted_without_future_shows_past(self):
         """Nur 'Zukünftige' abgewaehlt: auch vergangene Touren anzeigen"""
-        args, _ = self.list_events('/?search=1')
-        self.assertFalse(args)
+        self.assertNotIn('end_date', self.list_events('/?search=1'))
 
     def test_submitted_with_future(self):
-        args, _ = self.list_events('/?search=1&filter_future=y')
-        self.assertTrue(args)
+        self.assertIn('end_date', self.list_events('/?search=1&filter_future=y'))
 
     def test_post_redirect_marks_search(self):
         app.config['WTF_CSRF_ENABLED'] = False

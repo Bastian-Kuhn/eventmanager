@@ -50,12 +50,22 @@
       {{ wtf.form_field(form.media_consent_text) }}
     </fieldset>
     <fieldset class="mb-4">
+      <legend class="h5">Stornobedingungen</legend>
+      {{ wtf.form_field(form.cancellation_terms_text, aria_describedby='terms-hint') }}
+      <p id="terms-hint" class="form-text text-muted mt-n2">Mit Text müssen Teilnehmer die
+        Stornobedingungen bei jeder Anmeldung akzeptieren. Der Zeitpunkt steht in der Buchung.</p>
+    </fieldset>
+    <fieldset class="mb-4">
       <legend class="h5">Anmeldung</legend>
       {{ wtf.form_field(form.require_approval, aria_describedby='approval-hint') }}
       <p id="approval-hint" class="form-text text-muted mt-n2">Wer sich neu registriert oder aus einer
         Partnersektion kommt, kann sich erst anmelden, wenn ihr die Anfrage im Admin-Panel unter
         „Beitrittsanfragen“ annehmt. Bisherige Mitglieder bleiben. Konten anderer Sektionen brauchen
         immer eine Freigabe.</p>
+      {{ wtf.form_field(form.require_event_approval, aria_describedby='event-approval-hint') }}
+      <p id="event-approval-hint" class="form-text text-muted mt-n2">Touren von Trainern und
+        Tourenbegleitern sind dann erst sichtbar und buchbar, wenn ein Admin sie auf der Tourseite
+        freigibt. Die Admins bekommen dazu eine Mail. Touren der Admins erscheinen sofort.</p>
     </fieldset>
     <fieldset class="mb-4" aria-describedby="notify-hint">
       <legend class="h5">Benachrichtigungen</legend>
@@ -65,6 +75,9 @@
       {{ wtf.form_field(form.notify_booking_received) }}
       {{ wtf.form_field(form.notify_confirmed) }}
       {{ wtf.form_field(form.notify_waitlist) }}
+      {{ wtf.form_field(form.guide_mail_cc, aria_describedby='cc-hint') }}
+      <p id="cc-hint" class="form-text text-muted mt-n2">Diese Adresse bekommt eine Kopie jeder Mail
+        an die Tourenleiter, z.B. die Geschäftsstelle.</p>
     </fieldset>
     <fieldset class="mb-4 mail-settings">
       <legend class="h5">Mailversand</legend>

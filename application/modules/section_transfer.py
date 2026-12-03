@@ -31,7 +31,8 @@ VERSION = 1
 SECTION_FIELDS = ('name', 'nav_background_color', 'homepage_link', 'event_categories_full',
                   'mail_sender', 'mail_server', 'mail_use_tls', 'mail_username',
                   'mail_subject_prefix', 'mail_password', 'media_consent_text',
-                  'member_count', 'require_approval') + NOTIFY_FIELDS
+                  'member_count', 'require_approval', 'cancellation_terms_text',
+                  'require_event_approval', 'guide_mail_cc') + NOTIFY_FIELDS
 USER_DROP = ('memberships', 'join_requests', 'role', 'admin', 'club_id', 'global_admin',
              'tfa_secret', 'tfa_pending_secret', 'tfa_recovery_codes', 'tfa_last_step')
 

@@ -10,12 +10,11 @@ from application.events.forms import max_length, PHONE_MAX, EMAIL_MAX, CLUB_ID_M
 
 class ConsentForm(FlaskForm):
     """
-    Globale Einwilligungen im Profil bearbeiten
+    Weitergabe der Kontaktdaten im Profil bearbeiten. Die Foto-/Video-Einwilligung
+    hat eigene Buttons (page_user_media_consent).
     """
-    media_optin = BooleanField("Ich willige ein, dass von mir Fotos und Videos angefertigt und "
-                               "– wie in der folgenden Erklärung beschrieben – veröffentlicht werden dürfen")
     data_optin = BooleanField("Ich bin einverstanden, dass meine Kontaktdaten mit anderen Mitgliedern geteilt werden")
-    submit_consent = SubmitField("Einwilligungen speichern")
+    submit_consent = SubmitField("Speichern")
 
 
 class ChangePasswordForm(FlaskForm):

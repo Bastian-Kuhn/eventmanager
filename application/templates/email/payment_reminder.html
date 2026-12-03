@@ -1,0 +1,21 @@
+{% extends 'email/_layout.html' %}
+{% block content %}
+<p>für die Tour <strong>{{ event.event_name }}</strong>{% if event.start_date %} am {{ event.start_date.strftime('%d.%m.%Y') }}{% endif %}
+ist bei deiner Buchung noch ein Betrag offen.</p>
+
+<ul>
+  {% for ticket, price in open_tickets %}<li>{{ ticket.ticket_name }}{% if ticket.name_on_ticket %} ({{ ticket.name_on_ticket }}){% endif %}: {{ price|euro }}</li>{% endfor %}
+</ul>
+<p>Offen insgesamt: <strong>{{ total|euro }}</strong><br>
+Buchungsnummer (bei Überweisungen als Verwendungszweck): <strong>{{ participation.booking_ref }}</strong></p>
+
+{% set link = url_for('EVENTS.page_mybooking', event_id=event.id, _external=True) %}
+<p>Deine Buchung siehst du hier:<br>
+<a href="{{ link }}">{{ link }}</a></p>
+
+<p>Hast du schon bezahlt, ist diese Mail erledigt.</p>
+{% if guides %}
+<p>Fragen beantwortet dir
+{% for guide in guides %}{{ guide.first_name }} {{ guide.last_name }} ({{ guide.email }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% endif %}
+{% endblock %}

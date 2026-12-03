@@ -4,7 +4,8 @@ Events
 #pylint: disable=too-few-public-methods, no-member
 from functools import wraps
 from random import choices
-from flask import request
+from flask import has_request_context, request
+from flask_login import current_user
 from redis.exceptions import LockError
 from mongoengine.errors import DoesNotExist
 from wtforms import StringField
@@ -146,6 +147,12 @@ class EventParticipation(db.EmbeddedDocument):
     # Ueberschreibt das globale User.media_optin fuer genau dieses Event.
     # None = globalen Wert aus dem Profil verwenden, True/False = bewusst gesetzt.
     media_optin = db.BooleanField()
+    # Zeitpunkt der Zustimmung fuer dieses Event (Nachweis)
+    media_optin_date = db.DateTimeField()
+    # Zeitpunkt, zu dem die Stornobedingungen der Sektion akzeptiert wurden
+    cancellation_terms_accepted = db.DateTimeField()
+    # Zahlungserinnerung verschickt (siehe jobs/payment_reminders.py)
+    payment_reminder_sent = db.DateTimeField()
 
     # Bucher, wenn sein Konto geloescht wurde: bleibt fuer Abrechnung und
     # Teilnehmerliste stehen (remove_user_references)
@@ -221,6 +228,10 @@ class Event(SectionScoped, db.Document):
     section = db.ReferenceField(document_type='Section')
     # Nicht mit den Partnersektionen teilen
     members_only = db.BooleanField(default=False)
+    # Neue Tour wartet auf die Freigabe der Admins (Section.require_event_approval)
+    pending_approval = db.BooleanField(default=False)
+    # Teilnehmer mit offenen Zahlungen bekommen so viele Tage vor Beginn eine Erinnerung, leer = keine
+    payment_reminder_days = db.IntField(min_value=1)
     objects = SectionQuerySetManager()
     all_objects = QuerySetManager()
 
@@ -239,10 +250,31 @@ class Event(SectionScoped, db.Document):
         """
         section = section_or_none()
         partners = section.partners() if section is not None else []
+        approval = cls.approval_scope(section)
+        q_obj = approval & q_obj if q_obj is not None else approval
         if not partners:
-            return cls.objects(q_obj, **query) if q_obj is not None else cls.objects(**query)
+            return cls.objects(q_obj, **query)
         scope = Q(section=section.pk) | (Q(section__in=[p.pk for p in partners]) & Q(members_only__ne=True))
-        return cls.all_objects(scope & q_obj if q_obj is not None else scope, **query)
+        return cls.all_objects(scope & q_obj, **query)
+
+    @staticmethod
+    def approval_scope(section):
+        """
+        Touren, die auf Freigabe warten, sehen nur wer sie verwalten darf:
+        Admins und Trainer die der eigenen Sektion, Tourenbegleiter ihre eigenen.
+        """
+        released = Q(pending_approval__ne=True)
+        if not has_request_context() or not current_user.is_authenticated:
+            return released
+        if current_user.manages_all_events():
+            return released | Q(section=section.pk if section is not None else None)
+        return released | Q(event_owners=current_user.pk)
+
+    def ticket_price(self, owned):
+        """Preis eines gebuchten Tickets: individueller Preis, sonst der der Ticket-Definition"""
+        if owned.custom_price is not None:
+            return owned.custom_price
+        return next((x.price or 0 for x in self.tickets if x.name == owned.ticket_name), 0)
 
     def shared_from(self):
         """Name der Partnersektion bei einer geteilten Tour, sonst None"""

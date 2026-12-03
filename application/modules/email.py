@@ -84,6 +84,7 @@ def send_email(to, subject, template, **kwargs):
     """
     Mail ueber den Mailserver der Sektion des Requests. Ohne eigenen (und im
     Portal) ueber den der Plattform, ist auch der nicht eingerichtet: keine.
+    cc: eine Adresse, die eine Kopie bekommt.
     """
     app = current_app._get_current_object()  # pylint: disable=protected-access
     section = section_or_none()
@@ -110,7 +111,8 @@ def send_email_inner(to, subject, template, app, mail, section, **kwargs):
         msg = Message(
             f"{section.mail_subject_prefix or ''} {subject}".strip(),
             sender=sender,
-            recipients=[to]
+            recipients=[to],
+            cc=[kwargs['cc']] if kwargs.get('cc') else None,
         )
         # msg.body = render_template(template + '.txt', **kwargs)
         msg.html = render_template(template + '.html', **kwargs)

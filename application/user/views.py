@@ -34,10 +34,7 @@ def page_user_profil():
     """
     now = datetime.now()
 
-    consent_form = ConsentForm(
-        media_optin=current_user.media_optin,
-        data_optin=current_user.data_optin,
-    )
+    consent_form = ConsentForm(data_optin=current_user.data_optin)
     password_form = ChangePasswordForm()
 
     # Nur die vergangenen Touren der Sektion laden, nicht alle je gebuchten.
@@ -81,16 +78,31 @@ def page_user_consent():
     """
     form = ConsentForm()
     if form.validate_on_submit():
-        # Zeitpunkt der Einwilligung nur bei Zustimmung als Nachweis festhalten
-        if form.media_optin.data and not current_user.media_optin:
-            current_user.media_optin_date = datetime.now()
-        current_user.media_optin = form.media_optin.data
         current_user.data_optin = form.data_optin.data
         current_user.save()
-        flash("Einwilligungen gespeichert", 'success')
+        flash("Einwilligung gespeichert", 'success')
     else:
-        flash("Einwilligungen konnten nicht gespeichert werden", 'danger')
+        flash("Einwilligung konnte nicht gespeichert werden", 'danger')
     return redirect(url_for('USER.page_user_profil'))
+
+
+@USER.route('/user/profile/media_consent', methods=['POST'])
+@login_required
+def page_user_media_consent():
+    """
+    Foto-/Video-Einwilligung erteilen (action=accept) oder widerrufen. Der
+    Zeitpunkt der Zustimmung bleibt als Nachweis gespeichert.
+    """
+    accept = request.form.get('action') == 'accept'
+    if accept and not current_user.media_optin:
+        current_user.media_optin_date = datetime.now()
+    elif not accept:
+        current_user.media_optin_date = None
+    current_user.media_optin = accept
+    current_user.save()
+    flash("Foto-/Video-Einwilligung erteilt" if accept else "Foto-/Video-Einwilligung widerrufen",
+          'success')
+    return redirect(url_for('USER.page_user_profil', _anchor='consent-heading'))
 
 
 @USER.route('/user/profile/password', methods=['POST'])
@@ -169,6 +181,10 @@ def page_user_event_optin():
         flash("Für diese Tour liegt keine Anmeldung vor", 'danger')
         return redirect(url_for('USER.page_user_profil'))
 
+    if value and not participation.media_optin:
+        participation.media_optin_date = datetime.now()
+    elif not value:
+        participation.media_optin_date = None
     participation.media_optin = value
     event.save()
     flash("Einwilligung für diese Tour gespeichert", 'success')

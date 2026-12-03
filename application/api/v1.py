@@ -142,7 +142,9 @@ def event_summary(event, now):
         'end': iso(event.end_date),
         'booking_from': iso(event.booking_from),
         'booking_until': iso(event.booking_until),
-        'registration_open': ev.registration_open(event, now) and not event.is_started(now),
+        'registration_open': ev.registration_open(event, now) and not event.is_started(now)
+                             and not event.pending_approval,
+        'pending_approval': bool(event.pending_approval),
         'places': event.places or None,
         'free_places': event.free_places(),
         'confirmed': numbers['confirmed'],
@@ -224,6 +226,9 @@ def event_detail(event, now):
         'questions': [x.field_name for x in event.custom_fields],
         'consent_html': sanitize_html(owner_section.media_consent_text or '')
                         if event.shared_from() and owner_section is not None else None,
+        # Gesetzt muss die Anmeldung accept_cancellation_terms mitschicken
+        'cancellation_terms_html': sanitize_html(owner_section.cancellation_terms_text)
+                                   if getattr(owner_section, 'cancellation_terms_text', None) else None,
         'my_tickets': my_tickets(event),
         'can_see_participants': full_rights() and current_user.may_see_participants(event),
     })
@@ -248,6 +253,7 @@ def event_detail(event, now):
             'hut_id': ref_id(event._data.get('hut')),
             'hut_rooms': list(event.hut_rooms or []),
             'members_only': bool(event.members_only),
+            'payment_reminder_days': event.payment_reminder_days,
             'questions': [x.field_name for x in event.custom_fields],
             'tickets': [{'name': x.name, 'description': x.description, 'price': x.price or 0,
                          'maximum_tickets': x.maximum_tickets or 0,
@@ -353,6 +359,8 @@ def booking_form(payload):
     form['comment'] = str(payload.get('comment') or '')
     if payload.get('media_optin'):
         form['media_optin_event'] = 'y'
+    if payload.get('accept_cancellation_terms'):
+        form['accept_cancellation_terms'] = 'y'
     return form, lists
 
 
@@ -453,8 +461,11 @@ def event_values(payload, event):
         for key in ('length_h', 'length_km', 'altitude_difference'):
             value = number(merged, key)
             fields[key] = str(value) if value is not None else None
+        reminder_days = number(merged, 'payment_reminder_days')
     except (TypeError, ValueError):
-        return None, "Plätze, Länge und Höhenmeter müssen ganze Zahlen sein."
+        return None, "Plätze, Länge, Höhenmeter und Erinnerungstage müssen ganze Zahlen sein."
+    if reminder_days is not None and not 0 <= reminder_days <= 365:
+        return None, "Die Zahlungserinnerung geht 1 bis 365 Tage vor Beginn."
 
     tickets = []
     for raw in merged.get('tickets') or []:
@@ -503,6 +514,7 @@ def event_values(payload, event):
         'end_date': dates['end'],
         'booking_from': dates['booking_from'],
         'booking_until': dates['booking_until'],
+        'payment_reminder_days': reminder_days,
         'hut_id': hut_id,
         'hut_rooms': [str(x) for x in merged.get('hut_rooms') or []],
         'custom_fields': questions,

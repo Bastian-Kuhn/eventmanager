@@ -165,6 +165,7 @@
           <td role="cell" data-label="Medien Optin">
             {%- if info.media_optin -%}
             <span class="plist-badge plist-badge--ok"><i class="fas fa-check" aria-hidden="true"></i> Ja</span>
+            {%- if info.media_optin_date %}<br><small class="text-muted">am {{ info.media_optin_date.strftime('%d.%m.%Y %H:%M') }}</small>{% endif -%}
             {%- else -%}
             <span class="plist-badge plist-badge--no"><i class="fas fa-times" aria-hidden="true"></i> Nein</span>
             {%- endif -%}
@@ -251,6 +252,7 @@
           <td role="cell" data-label="Bezahlt">
             {%- if is_paid -%}
             <span class="plist-badge plist-badge--ok"><i class="fas fa-check" aria-hidden="true"></i> Ja</span>
+            {%- if info.media_optin_date %}<br><small class="text-muted">am {{ info.media_optin_date.strftime('%d.%m.%Y %H:%M') }}</small>{% endif -%}
             {%- else -%}
             <span class="plist-badge plist-badge--no"><i class="fas fa-times" aria-hidden="true"></i> Nein</span>
             {%- endif -%}

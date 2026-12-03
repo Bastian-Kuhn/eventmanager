@@ -14,8 +14,8 @@ class SectionView(CustomModelView):  # pylint: disable=too-few-public-methods
     can_create = True
 
     column_list = ('name', 'slug', 'hostnames', 'is_default')
-    form_overrides = {'media_consent_text': TextAreaField}
-    form_widget_args = {'media_consent_text': {'rows': 15}}
+    form_overrides = {'media_consent_text': TextAreaField, 'cancellation_terms_text': TextAreaField}
+    form_widget_args = {'media_consent_text': {'rows': 15}, 'cancellation_terms_text': {'rows': 15}}
     column_labels = {
         'name': 'Name',
         'slug': 'Kurzname',
@@ -33,6 +33,9 @@ class SectionView(CustomModelView):  # pylint: disable=too-few-public-methods
         'mail_subject_prefix': 'Betreff-Präfix',
         'media_consent_text': 'Einwilligungstext Foto/Video (HTML)',
         'partner_sections': 'Touren teilen mit',
+        'cancellation_terms_text': 'Stornobedingungen (HTML)',
+        'require_event_approval': 'Touren erst nach Freigabe',
+        'guide_mail_cc': 'Kopie der Mails an Tourenleiter',
     }
     column_descriptions = {
         'slug': 'Kleinbuchstaben, Ziffern und Bindestrich, z.B. dav-beispiel.',

@@ -1,0 +1,8 @@
+{% extends 'email/_layout.html' %}
+{% block content %}
+<p>die Tour <strong>{{ event.event_name }}</strong>{% if event.start_date %} am {{ event.start_date.strftime('%d.%m.%Y') }}{% endif %}
+ist freigegeben. Sie ist jetzt sichtbar und ab Buchungsbeginn buchbar.</p>
+
+{% set link = url_for('EVENTS.page_details', event_id=event.id, _external=True) %}
+<p><a href="{{ link }}">{{ link }}</a></p>
+{% endblock %}

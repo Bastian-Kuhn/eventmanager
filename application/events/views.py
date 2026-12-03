@@ -50,7 +50,7 @@ from application.models.section import Section, current_section, notify_enabled,
 from application.models.user import User
 from application.events.models import OwnedTicket, new_booking_ref
 
-from application.models.user import remove_event_references
+from application.models.user import remove_event_references, section_admins
 from application.modules.email import send_email
 from application.modules.sanitize import csv_safe
 
@@ -322,6 +322,7 @@ def save_event_form(event, form):
         'end_date': form.end_date.data,
         'booking_from': form.booking_from.data,
         'booking_until': form.booking_until.data,
+        'payment_reminder_days': form.payment_reminder_days.data,
         'hut_id': request.form.get('hut'),
         'hut_rooms': request.form.getlist('hut_rooms'),
         'custom_fields': custom_fields,
@@ -344,6 +345,16 @@ def apply_event(event, values):
     # Nur mit Partnersektion im Formular, sonst bleibt der alte Wert
     if has_partner_sections():
         event.members_only = bool(values['members_only'])
+
+    if 'payment_reminder_days' in values:
+        event.payment_reminder_days = values['payment_reminder_days'] or None
+
+    # Neue Touren warten auf die Admins, wenn die Sektion das verlangt
+    section = section_or_none()
+    needs_approval = event.pk is None and getattr(section, 'require_event_approval', False) \
+        and not current_user.is_admin()
+    if needs_approval:
+        event.pending_approval = True
 
     # Wer nicht alle Touren verwaltet, wird immer Verantwortlicher: sonst koennte er
     # die eben angelegte Tour nicht mehr bearbeiten
@@ -393,7 +404,38 @@ def apply_event(event, values):
     event.save()
     # Verknüpfte Hüttenbuchung (an-)legen/aktualisieren bzw. entfernen
     sync_event_booking(event)
+    if needs_approval:
+        notify_approval_needed(event, section)
     return True
+
+
+def notify_approval_needed(event, section):
+    """Neue Tour wartet auf Freigabe: Mail an die Admins der Sektion"""
+    try:
+        for admin in section_admins(section):
+            if admin.email:
+                send_email(admin.email, f"Tour wartet auf Freigabe: {event.event_name}",
+                           'email/event_approval', user=admin, event=event, creator=current_user)
+    except Exception:  # pylint: disable=broad-except
+        current_app.logger.exception("Mail zur Tourfreigabe fehlgeschlagen")
+
+
+@EVENTS.route('/event/approve', methods=['POST'])
+@login_required
+def page_approve():
+    """Admins geben eine wartende Tour frei, die Tourenleiter bekommen Bescheid"""
+    event = get_managed_event(request.form.get('event_id'))
+    if not current_user.is_admin():
+        abort(403)
+    if event.pending_approval:
+        Event.objects(id=event.id).update_one(set__pending_approval=False)
+        try:
+            send_guide_mails(f"Tour freigegeben: {event.event_name}", 'email/event_approved',
+                             event=event)
+        except Exception:  # pylint: disable=broad-except
+            current_app.logger.exception("Mail zur freigegebenen Tour fehlgeschlagen")
+    flash("Tour ist freigegeben", 'success')
+    return redirect(url_for('EVENTS.page_details', event_id=str(event.id)))
 #.
 #   . Event My Booking Page
 
@@ -427,6 +469,21 @@ def event_guides(event):
     return [x for x in event.event_owners if isinstance(x, User) and x.email]
 
 
+def send_guide_mails(subject, template, **kwargs):
+    """
+    Mail an jeden Tourenleiter der Tour kwargs['event']. Die CC-Adresse der
+    Sektion bekommt eine Kopie der ersten Mail, ohne Tourenleiter die Mail allein.
+    """
+    event = kwargs['event']
+    section = event.owner_section()
+    cc = (getattr(section, 'guide_mail_cc', None) or '').strip() or None
+    for guide in event_guides(event):
+        send_email(guide.email, subject, template, user=guide, cc=cc, **kwargs)
+        cc = None
+    if cc:
+        send_email(cc, subject, template, user=None, **kwargs)
+
+
 def ticket_status(ticket):
     """Stand eines Tickets fuer die Mails"""
     if ticket.confirmed:
@@ -447,9 +504,8 @@ def notify_new_booking(event, user, participation):
               'ticket_status': ticket_status, 'guides': event_guides(event)}
     section = event.owner_section()
     try:
-        for guide in common['guides'] if notify_enabled(section, 'notify_guide_booking') else []:
-            send_email(guide.email, f"Neue Anmeldung: {event.event_name}", 'email/newparticipant',
-                       user=guide, **common)
+        if notify_enabled(section, 'notify_guide_booking'):
+            send_guide_mails(f"Neue Anmeldung: {event.event_name}", 'email/newparticipant', **common)
     except Exception:  # pylint: disable=broad-except
         current_app.logger.exception("Mail zur neuen Anmeldung fehlgeschlagen")
     try:
@@ -728,6 +784,7 @@ def page_mybooking():
     context = {
         'event': event,
         'booking_ref': participation.booking_ref if participation else None,
+        'terms_accepted': participation.cancellation_terms_accepted if participation else None,
         'tickets_by_name': tickets_by_name,
         'total_cost': total_cost,
         'open_cost': open_cost,
@@ -751,7 +808,7 @@ EVENT_LIST_FIELDS = (
     'start_date', 'end_date', 'difficulty', 'shape',
     'length_h', 'length_km', 'altitude_difference',
     'participations.tickets.confirmed', 'participations.tickets.waitinglist',
-    'participations.tickets.is_extra_ticket', 'section',
+    'participations.tickets.is_extra_ticket', 'section', 'pending_approval',
 )
 
 @EVENTS.route('/', methods=['POST', 'GET'])
@@ -1140,7 +1197,7 @@ def deleted_booker(parti):
         first, last = "Gelöschter", "Account"
     return SimpleNamespace(id=parti.to_mongo().get('user'), first_name=first, last_name=last,
                            role=None, phone=parti.booker_phone, email=parti.booker_email, birthdate=None,
-                           media_optin=False, data_optin=False)
+                           media_optin=False, media_optin_date=None, data_optin=False)
 
 
 def get_participants(event):
@@ -1207,6 +1264,9 @@ def get_participants(event):
                     'email': ticket.email_on_ticket if ticket.email_on_ticket else booker.email,
                     # Abweichung fuer diese Tour (Profil oder Buchung einer geteilten Tour)
                     'media_optin': booker.media_optin if parti.media_optin is None else parti.media_optin,
+                    'media_optin_date': booker.media_optin_date if parti.media_optin is None
+                                        else parti.media_optin_date,
+                    'cancellation_terms_accepted': parti.cancellation_terms_accepted,
                     'data_optin': booker.data_optin,
                     'birthdate': ticket.birthdate_on_ticket if ticket.birthdate_on_ticket else booker.birthdate,
                     'role': role,
@@ -1834,6 +1894,14 @@ def book_event(event, data, getlist):
     if not registration_open(event, now):
         errors.append("Die Anmeldung auf das Event ist noch nicht freigeschaltet")
 
+    if event.pending_approval:
+        errors.append("Die Tour ist noch nicht freigegeben")
+
+    owner_section = event.owner_section()
+    if getattr(owner_section, 'cancellation_terms_text', None) \
+            and not data.get('accept_cancellation_terms'):
+        errors.append("Bitte akzeptiere die Stornobedingungen.")
+
     comment = data.get('comment') or ''
     if len(comment) > COMMENT_MAX:
         errors.append(f"Der Kommentar darf höchstens {COMMENT_MAX} Zeichen lang sein.")
@@ -1900,6 +1968,8 @@ def book_event(event, data, getlist):
     new_participation = EventParticipation()
     new_participation.booking_date = now
     new_participation.booking_ref = new_booking_ref()
+    if getattr(owner_section, 'cancellation_terms_text', None):
+        new_participation.cancellation_terms_accepted = now
     for field_name, value in custom_values:
         new_participation.custom_fields.append(CustomField(name=field_name, value=value))
 
@@ -1965,9 +2035,13 @@ def book_event(event, data, getlist):
             new_participation.comment = comment
             new_participation.user = current_user
             # Geteilte Tour: die allgemeine Einwilligung galt der eigenen Sektion,
-            # hier zaehlt nur die Antwort auf den Text der Sektion der Tour
-            if event.shared_from():
-                new_participation.media_optin = bool(data.get('media_optin_event'))
+            # hier zaehlt nur die Antwort auf den Text der Sektion der Tour. In der
+            # eigenen Sektion gilt ohne Haken die Einwilligung aus dem Profil.
+            if data.get('media_optin_event'):
+                new_participation.media_optin = True
+                new_participation.media_optin_date = now
+            elif event.shared_from():
+                new_participation.media_optin = False
             # Warteliste richtet sich nach den Personen, nicht nach ihren Zusatztickets
             new_participation.waitinglist = any(
                 x.waitinglist for x in new_participation.tickets
@@ -2134,6 +2208,9 @@ def page_details():
         'event' : event,
         'shared_from': event.shared_from(),
         'consent_text': owner_section.media_consent_text if owner_section is not None else None,
+        'cancellation_terms': getattr(owner_section, 'cancellation_terms_text', None),
+        'may_approve': event.pending_approval and current_user.is_authenticated
+                       and current_user.is_admin() and current_user.may_manage_event(event),
         'higest_guide_level' : higest_level,
         'registration_enabled': registration_enabled,
         'event_custom_fields': [(str(x), y) for x, y in enumerate(event.custom_fields)],

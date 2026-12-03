@@ -105,6 +105,11 @@
  <div class="col-md-6">{{ wtf.form_field(form.booking_from) }}</div>
  <div class="col-md-6">{{ wtf.form_field(form.booking_until) }}</div>
  </div>
+ <div class="form-row">
+ <div class="col-md-6">{{ wtf.form_field(form.payment_reminder_days, aria_describedby='reminder-hint') }}
+  <small id="reminder-hint" class="form-text text-muted mt-n2 mb-3">Bestätigte Teilnehmer, die noch nicht
+   bezahlt haben, bekommen so viele Tage vor Beginn einmal eine Mail.</small></div>
+ </div>
 
 
 <hr>

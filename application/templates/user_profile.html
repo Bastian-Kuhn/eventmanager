@@ -53,27 +53,33 @@
     <section class="card h-100" aria-labelledby="consent-heading">
       <div class="card-header"><h2 class="h5 mb-0" id="consent-heading">Einwilligungen</h2></div>
       <div class="card-body">
-        <form method="POST" action="{{ url_for('USER.page_user_consent') }}">
-          {{ consent_form.hidden_tag() }}
-          <fieldset>
-            <legend class="sr-only">Globale Einwilligungen</legend>
-            <div class="form-check mb-2">
-              {{ consent_form.media_optin(class="form-check-input") }}
-              {{ consent_form.media_optin.label(class="form-check-label") }}
-            </div>
-            {% include '_media_consent.html' %}
-            <div class="form-check mb-3 mt-3">
-              {{ consent_form.data_optin(class="form-check-input") }}
-              {{ consent_form.data_optin.label(class="form-check-label") }}
-            </div>
-          </fieldset>
-          {{ consent_form.submit_consent(class="btn btn-primary") }}
+        <h3 class="h6">Fotos und Videos</h3>
+        {% include '_media_consent.html' %}
+        <form method="POST" action="{{ url_for('USER.page_user_media_consent') }}" class="mb-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if current_user.media_optin %}
+          <p class="mb-2" role="status">Einwilligung <strong>erteilt</strong>{% if current_user.media_optin_date %}
+            am {{ current_user.media_optin_date.strftime('%d.%m.%Y um %H:%M') }}{% endif %}.</p>
+          <button type="submit" name="action" value="withdraw" class="btn btn-outline-danger">Einwilligung widerrufen</button>
+          {% else %}
+          <p class="mb-2" role="status">Einwilligung <strong>nicht erteilt</strong>.</p>
+          <button type="submit" name="action" value="accept" class="btn btn-primary">Einwilligung akzeptieren</button>
+          {% endif %}
         </form>
-        <p class="text-muted mt-3 mb-0">
+        <p class="text-muted mb-4">
           <small>Diese Einstellung gilt als Standard für alle Touren. Solange eine Tour noch nicht
           begonnen hat, kannst du die Freigabe pro Tour überschreiben; nach Beginn kann sie nur
           noch von einem Guide geändert werden.</small>
         </p>
+        <h3 class="h6">Kontaktdaten</h3>
+        <form method="POST" action="{{ url_for('USER.page_user_consent') }}">
+          {{ consent_form.hidden_tag() }}
+          <div class="form-check mb-3">
+            {{ consent_form.data_optin(class="form-check-input") }}
+            {{ consent_form.data_optin.label(class="form-check-label") }}
+          </div>
+          {{ consent_form.submit_consent(class="btn btn-primary") }}
+        </form>
       </div>
     </section>
   </div>
