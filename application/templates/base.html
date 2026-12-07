@@ -12,7 +12,7 @@
   <a class="navbar-brand site-brand" href="{{ site.homepage_link or '/' }}">{% if site.logo %}<img src="{{ site.logo }}" height="60" alt="{{ site.name or 'Startseite' }}">{% else %}{{ site.name or 'Startseite' }}{% endif %}</a>
   {% endif %}
   {% if not unknown_host %}
-  <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+  <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Menü öffnen">
     <span class="navbar-toggler-icon"></span>
   </button>
 
@@ -38,22 +38,31 @@
       {% endif %}
       {% if current_user.is_authenticated %}
       <li class="nav-item"><a class="nav-link" href="{{ url_for('EVENTS.page_list', filter='my_events') }}">Meine Touren</a></li>
-          {% if current_user.has_right('guide') %}
-          <li class="nav-item ml-lg-2 mr-lg-2"><a class="btn btn-sm site-cta {{ 'btn-light' if site.nav_dark else 'btn-dark' }}" href="{{ url_for('EVENTS.page_create') }}"><i class="fas fa-plus" aria-hidden="true"></i> Tour erstellen</a></li>
-          {% endif %}
-          {% if manages_huts and hut_count %}
-          <li class="nav-item"><a class="nav-link" href="{{ url_for('HUTS.page_hut_admin') }}">Hütten-Freigaben</a></li>
-          {% endif %}
-          {% if current_user.is_admin() %}
-          <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.index') }}">Admin</a></li>
-          {% endif %}
-          {% if section_settings_url %}
-          <li class="nav-item"><a class="nav-link" href="{{ section_settings_url }}">Einstellungen {{ t.gen }}</a></li>
-          {% endif %}
       {% endif %}
     </ul>
     <ul class="navbar-nav ml-auto align-items-lg-center site-nav">
       {% if current_user.is_authenticated %}
+      {% if current_user.has_right('guide') %}
+      <li class="nav-item mr-lg-2"><a class="btn btn-sm site-cta {{ 'btn-light' if site.nav_dark else 'btn-dark' }}" href="{{ url_for('EVENTS.page_create') }}"><i class="fas fa-plus" aria-hidden="true"></i> Tour erstellen</a></li>
+      {% endif %}
+      {% set hut_admin = manages_huts and hut_count %}
+      {% if current_user.is_admin() or hut_admin or section_settings_url %}
+      <li class="nav-item dropdown">
+        <a class="nav-link dropdown-toggle" href="#" id="nav-manage" role="button" data-toggle="dropdown"
+           aria-haspopup="true" aria-expanded="false">Verwaltung</a>
+        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="nav-manage">
+          {% if current_user.is_admin() %}
+          <a class="dropdown-item" href="{{ url_for('admin.index') }}">Admin-Bereich</a>
+          {% endif %}
+          {% if hut_admin %}
+          <a class="dropdown-item" href="{{ url_for('HUTS.page_hut_admin') }}">Hütten-Freigaben</a>
+          {% endif %}
+          {% if section_settings_url %}
+          <a class="dropdown-item" href="{{ section_settings_url }}">Einstellungen {{ t.gen }}</a>
+          {% endif %}
+        </div>
+      </li>
+      {% endif %}
       <li class="nav-item">
         <a class="nav-link" href="{{ url_for('USER.page_user_profil') }}">
           <i class="fas fa-user-circle" aria-hidden="true"></i>
