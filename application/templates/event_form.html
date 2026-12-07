@@ -75,9 +75,11 @@
  <div class="col-md-6">{{ wtf.form_field(form.start_date) }}</div>
  <div class="col-md-6">{{ wtf.form_field(form.end_date) }}</div>
  </div>
+ {% if huts %}
  <div class="form-row">
  {{ wtf.form_field(form.hut, group_css='col-md-6') }}
  </div>
+ {% endif %}
  {% for hut in huts %}{% if hut.rooms %}
  <div class="form-row hut-rooms" data-hut="{{ hut.id }}">
   <div class="form-group col-md-12">

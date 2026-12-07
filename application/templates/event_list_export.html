@@ -43,15 +43,15 @@
         {{ event_categories[event.event_category] }}
         <br>
         <br>
-        {% if event.length_h %}
+        {% if event.length_h and event.length_h|string != '0' %}
             {{ event.length_h }} h
             <br>
         {% endif %}
-        {% if event.length_km %}
+        {% if event.length_km and event.length_km|string != '0' %}
             {{ event.length_km }} km
             <br>
         {% endif %}
-        {% if event.altitude_difference %}
+        {% if event.altitude_difference and event.altitude_difference|string != '0' %}
             {{ event.altitude_difference }} hm
             <br>
         {% endif %}

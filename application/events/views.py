@@ -121,7 +121,8 @@ def details_overview(event, numbers, free_places, guide_level):
         for icon, label, value, unit in (('fa-road', 'Länge', event.length_km, 'km'),
                                          ('fa-level-up-alt', 'Höhenmeter', event.altitude_difference, 'm'),
                                          ('fa-clock', 'Dauer', event.length_h, 'Std.')):
-            if value:
+            # Aeltere Touren haben 0 fuer nicht angegeben gespeichert
+            if value and _number(value) != '0':
                 facts.append((icon, label, f"{_number(value)} {unit}"))
 
     levels = []

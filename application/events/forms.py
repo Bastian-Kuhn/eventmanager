@@ -72,9 +72,10 @@ class EventForm(FlaskForm):
     difficulty = RadioField("Schwierigkeit", choices=difficulties, default='keine',
                             validators=[InputRequired()])
     shape = RadioField("Kondition", choices=difficulties, default='keine', validators=[InputRequired()])
-    length_h = IntegerField("Länge in Stunden", default=0)
-    length_km= IntegerField("Strecke in km", default=0)
-    altitude_difference= IntegerField("Höhenmeter", default=0)
+    # Leer = nicht angegeben, erscheint dann nicht auf der Tourseite
+    length_h = IntegerField("Länge in Stunden", validators=[Optional()])
+    length_km = IntegerField("Strecke in km", validators=[Optional()])
+    altitude_difference = IntegerField("Höhenmeter", validators=[Optional()])
     custom_fields = FieldList(FormField(EventCustomField), min_entries=1)
     tickets = FieldList(FormField(TicketForm), min_entries=2)
     payment_reminder_days = IntegerField(
