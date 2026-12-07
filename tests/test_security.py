@@ -27,7 +27,7 @@ from application.huts.models import Hut, HutBooking, HutRoom
 from application.huts.views import MAX_NIGHTS, MAX_OPEN_BOOKINGS
 from application.models.config import Config
 from application.models.section import Section
-from application.models.user import User
+from application.models.user import SavedPerson, User
 from application.modules import tfa
 from application.modules.sanitize import csv_safe, is_local_path, safe_url, sanitize_html
 
@@ -1343,16 +1343,43 @@ class InputLengthTest(AppTestCase):
         client = self.login(self.user())
         data = {'comment': '', 'ticket_Teilnahme': '1', 'submit': 'Anmelden'}
         response = client.post(f'/event/details?event_id={event.id}',
-                               data={**data, 'custom_0': 'x' * (CUSTOM_FIELD_MAX + 1)})
+                               data={**data, 'person_0_0_custom_0': 'x' * (CUSTOM_FIELD_MAX + 1)})
         page = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)
-        self.assertIn(f'Höchstens {CUSTOM_FIELD_MAX} Zeichen erlaubt', page)
-        self.assertIn('aria-describedby="custom_0-error"', page)
-        self.assertIn('id="custom_0-error"', page)
+        self.assertIn(f'darf höchstens {CUSTOM_FIELD_MAX} Zeichen', page)
         self.assertEqual(Event.objects.get(id=event.id).participations, [])
         response = client.post(f'/event/details?event_id={event.id}',
-                               data={**data, 'custom_0': 'x' * CUSTOM_FIELD_MAX})
+                               data={**data, 'person_0_0_custom_0': 'x' * CUSTOM_FIELD_MAX})
         self.assertEqual(response.status_code, 302)
+
+    def test_questions_per_person_and_remembered(self):
+        event = self.event(custom_fields=[CustomFieldDefintion(field_name='Allergien')])
+        user = self.user()
+        client = self.login(user)
+        data = {'comment': '', 'ticket_Teilnahme': '2', 'submit': 'Anmelden',
+                'person_0_0_custom_0': 'keine', 'person_0_1_name': 'Kind Nach',
+                'person_0_1_birthdate': '2015-03-01'}
+        response = client.post(f'/event/details?event_id={event.id}', data=data)
+        self.assertIn('bei Teilnahme, Person 2 die Frage', response.get_data(as_text=True))
+        response = client.post(f'/event/details?event_id={event.id}',
+                               data={**data, 'person_0_1_custom_0': 'Nüsse', 'remember_persons': 'y'})
+        self.assertEqual(response.status_code, 302)
+        tickets = Event.objects.get(id=event.id).participations[0].tickets
+        self.assertEqual([x.answers[0].value for x in tickets], ['keine', 'Nüsse'])
+        saved = User.objects.get(id=user.id).saved_persons
+        self.assertEqual([(x.name, x.email, x.birthdate) for x in saved],
+                         [('Kind Nach', None, date(2015, 3, 1))])
+
+    def test_rebooking_saved_person_keeps_contact(self):
+        event = self.event()
+        user = self.user(saved_persons=[SavedPerson(name='Kind Nach', email='kind@example.org')])
+        client = self.login(user)
+        response = client.post(f'/event/details?event_id={event.id}', data={
+            'comment': '', 'ticket_Teilnahme': '2', 'submit': 'Anmelden',
+            'person_0_1_name': 'Kind Nach', 'remember_persons': 'y'})
+        self.assertEqual(response.status_code, 302)
+        saved = User.objects.get(id=user.id).saved_persons
+        self.assertEqual([(x.name, x.email) for x in saved], [('Kind Nach', 'kind@example.org')])
 
     def test_comment_error_keeps_hint(self):
         event = self.event()

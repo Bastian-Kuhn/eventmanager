@@ -105,6 +105,17 @@ def page_user_media_consent():
     return redirect(url_for('USER.page_user_profil', _anchor='consent-heading'))
 
 
+@USER.route('/user/profile/persons/forget', methods=['POST'])
+@login_required
+def page_user_forget_person():
+    """Eine gemerkte Person aus dem Profil entfernen"""
+    name = request.form.get('name', '')
+    persons = [x for x in current_user.saved_persons if x.name != name]
+    User.objects(id=current_user.id).update_one(set__saved_persons=persons)
+    flash(f"{name} ist nicht mehr gemerkt.", 'success')
+    return redirect(url_for('USER.page_user_profil', _anchor='persons'))
+
+
 @USER.route('/user/profile/password', methods=['POST'])
 @login_required
 @limiter.limit(PASSWORD_LIMIT)

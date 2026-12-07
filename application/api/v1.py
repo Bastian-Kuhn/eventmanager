@@ -194,6 +194,8 @@ def my_tickets(event):
                 'email': ticket.email_on_ticket,
                 'phone': ticket.phone_on_ticket,
                 'birthdate': iso(ticket.birthdate_on_ticket),
+                'answers': [{'question': q, 'answer': a}
+                            for q, a in parti.ticket_answers(ticket, event.custom_fields) if a],
                 'is_extra': bool(ticket.is_extra_ticket),
                 'state': ticket_state(ticket),
                 'is_paid': bool(ticket.is_paid),
@@ -278,6 +280,9 @@ def me():
         'user': {'id': str(current_user.id), 'first_name': current_user.first_name,
                  'last_name': current_user.last_name, 'email': current_user.email,
                  'phone': current_user.phone, 'birthdate': iso(current_user.birthdate)},
+        # Mitgebuchte Personen zum Vorausfuellen, neueste zuerst
+        'saved_persons': [{'name': x.name, 'email': x.email, 'phone': x.phone,
+                           'birthdate': iso(x.birthdate)} for x in current_user.saved_persons],
         'section': {'name': section.name, 'slug': section.slug,
                     'color': section.nav_background_color or None},
         'timezone': current_app.config.get('TIMEZONE') or 'Europe/Berlin',
@@ -354,6 +359,9 @@ def booking_form(payload):
             form[prefix + key] = str(person.get(key) or '')
         lists[f"extra_{int(person.get('ticket_index', 0))}_{int(person.get('slot', 0))}"] = \
             [str(int(x)) for x in person.get('extras') or []]
+        for idx, answer in enumerate(person.get('answers') or []):
+            form[f"{prefix}custom_{idx}"] = str(answer or '')
+    # Aeltere App: eine Antwort pro Frage fuer alle Personen
     for idx, answer in enumerate(payload.get('answers') or []):
         form[f"custom_{idx}"] = str(answer or '')
     form['comment'] = str(payload.get('comment') or '')
@@ -361,6 +369,8 @@ def booking_form(payload):
         form['media_optin_event'] = 'y'
     if payload.get('accept_cancellation_terms'):
         form['accept_cancellation_terms'] = 'y'
+    if payload.get('remember_persons'):
+        form['remember_persons'] = 'y'
     return form, lists
 
 

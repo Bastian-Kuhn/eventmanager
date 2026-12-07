@@ -173,9 +173,9 @@
           <td role="cell" class="plist-secondary" data-label="Vereinsrolle">{{ info.role }}</td>
           <td role="cell" class="plist-secondary" data-label="Alter">{{ age(info.birthdate) }}</td>
           <td role="cell" class="plist-secondary" data-label="Extra Fragen">
-            {%- if ticket.extra_questions -%}
+            {%- if ticket.extra_questions|selectattr(1)|list -%}
             <dl class="plist-questions">
-            {% for field in ticket.extra_questions %}
+            {% for field in ticket.extra_questions if field[1] %}
               <div><dt>{{ field[0] }}</dt> <dd>{{ field[1] }}</dd></div>
             {% endfor %}
             </dl>

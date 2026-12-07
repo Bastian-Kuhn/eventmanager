@@ -23,13 +23,6 @@ Buchungsnummer: {{ participation.booking_ref }}</p>
 <p>{{ participation.comment }}</p>
 {% endif %}
 
-{% if participation.custom_fields %}
-<h3>Weitere Angaben</h3>
-<ul>
-  {% for field in participation.custom_fields %}<li>{{ field.name }}: {{ field.value }}</li>{% endfor %}
-</ul>
-{% endif %}
-
 {% set link = url_for('EVENTS.page_participants', event_id=event.id, _external=True) %}
 <p>Bestätigen oder auf die Warteliste setzen kannst du in der Teilnehmerliste:<br>
 <a href="{{ link }}">{{ link }}</a></p>

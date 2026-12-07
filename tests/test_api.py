@@ -214,11 +214,11 @@ class ApiTest(unittest.TestCase):
                                 json={'tickets': {'Teilnahme': 1}})
         self.assertEqual(status, 400)
         self.assertIn('Kletterniveau', data['error'])
-        status, _ = self.api('post', f'/events/{self.tour.id}/bookings', raw,
-                             json={'tickets': {'Teilnahme': 1}, 'answers': ['5c']})
-        self.assertEqual(status, 201)
-        parti = Event.objects.get(id=self.tour.id).participations[0]
-        self.assertEqual(parti.custom_fields[0].value, '5c')
+        status, data = self.api('post', f'/events/{self.tour.id}/bookings', raw, json={
+            'tickets': {'Teilnahme': 2}, 'answers': ['5c'],
+            'persons': [{'ticket_index': 0, 'slot': 1, 'name': 'B', 'answers': ['6a']}]})
+        self.assertEqual(status, 201, data)
+        self.assertEqual([x['answers'][0]['answer'] for x in data['event']['my_tickets']], ['5c', '6a'])
 
     def test_favorite(self):
         raw = self.token(self.member)

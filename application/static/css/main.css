@@ -451,3 +451,14 @@
     .site-footer-inner { justify-content: space-between; text-align: left; }
     .site-footer-build { flex-basis: 100%; text-align: right; }
 }
+
+/* Anmeldung: ein Block pro Person, mit Nummer und eigenen Antworten */
+.booking-person { border-left: 4px solid #0056b3; min-width: 0; }
+.booking-person-head { background: #eef3f9; }
+.booking-person-number {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.75rem; height: 1.75rem; margin-right: .5rem; border-radius: 50%;
+    background: #0056b3; color: #fff; font-weight: 700;
+}
+.booking-person-ticket { color: #5a6169; font-weight: 400; }
+.booking-person-questions { border-top: 1px solid #e3e6ea; padding-top: .5rem; margin-top: .25rem; }

@@ -95,6 +95,9 @@ class OwnedTicket(db.EmbeddedDocument):
     # Zusatzticket einer Person: ticket_id des Haupt-Tickets, dessen
     # Personendaten das Zusatzticket automatisch uebernimmt
     main_ticket_id = db.StringField()
+    # Antworten dieser Person auf die Zusatzfragen der Tour. Altbuchungen haben
+    # sie nur einmal pro Anmeldung in EventParticipation.custom_fields.
+    answers = db.ListField(field=db.EmbeddedDocumentField(document_type='CustomField'))
 
     def take_person_from(self, main_ticket):
         """
@@ -171,11 +174,13 @@ class EventParticipation(db.EmbeddedDocument):
         except DoesNotExist:
             return None
 
-    def get_field(self, fieldname):
+    def ticket_answers(self, ticket, questions):
         """
-        Return given field from participation
+        Antworten zu ticket auf die Fragen questions als [(Frage, Antwort)],
+        bei Altbuchungen die gemeinsamen Antworten der Anmeldung
         """
-        return {x.name: x.value for x in self.custom_fields}.get(fieldname, 'ubk')
+        given = {x.name: x.value for x in ticket.answers or self.custom_fields}
+        return [(x.field_name, given.get(x.field_name, '')) for x in questions]
 
     meta = {
         'strict': False,

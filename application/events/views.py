@@ -13,8 +13,7 @@ import io, csv
 from flask import request, render_template, current_app, \
      flash, redirect, Blueprint, url_for, abort, make_response, jsonify
 from flask_login import current_user, login_required
-from wtforms import StringField, SelectField
-from wtforms.validators import InputRequired
+from wtforms import SelectField
 from markupsafe import Markup
 
 
@@ -45,7 +44,7 @@ from application.auth.forms import LoginForm
 from application import limiter
 from application.auth.views import do_login, LOGIN_LIMIT, TFA_PENDING
 from application.events.forms import EventForm, EventRegisterForm, EventSearchForm, COMMENT_MAX, \
-                                     CUSTOM_FIELD_MAX, TICKET_NAME_MAX, PHONE_MAX, EMAIL_MAX, max_length
+                                     CUSTOM_FIELD_MAX, TICKET_NAME_MAX, PHONE_MAX, EMAIL_MAX
 from application.models.section import Section, current_section, notify_enabled, ref_id, section_or_none
 from application.models.user import User
 from application.events.models import OwnedTicket, new_booking_ref
@@ -545,11 +544,13 @@ def notify_confirmed(event, ticket, from_waitlist):
         current_app.logger.exception("Mail zur Bestaetigung fehlgeschlagen")
 
 
-def booking_person(form, slot, first):
+def booking_person(form, slot, first, questions=()):
     """
     Personendaten eines Platzes aus dem Anmeldeformular als (Felder, Fehler).
     Leere Angaben der ersten Person sind die des Buchers, weitere Personen
     brauchen einen Namen, E-Mail und Handy fallen auf den Bucher zurueck.
+    Die Zusatzfragen der Tour beantwortet jede Person, ohne eigene Antwort
+    gilt custom_<idx> fuer alle (aeltere App und Websites).
     """
     prefix = f"person_{slot['idx']}_{slot['slot']}_" if slot else ''
     value = lambda key: (form.get(prefix + key) or '').strip()  # pylint: disable=unnecessary-lambda-assignment
@@ -572,6 +573,15 @@ def booking_person(form, slot, first):
         return person, f"Bitte gib den Namen für {label} an."
     if value('email') and '@' not in value('email'):
         return person, f"Die E-Mail-Adresse bei {label} ist ungültig."
+    person['answers'] = []
+    for idx, question in enumerate(questions):
+        answer = value(f"custom_{idx}") or (form.get(f"custom_{idx}") or '').strip()
+        if not answer:
+            return person, f"Bitte beantworte bei {label} die Frage „{question.field_name}“."
+        if len(answer) > CUSTOM_FIELD_MAX:
+            return person, (f"Die Antwort auf „{question.field_name}“ bei {label} darf höchstens "
+                            f"{CUSTOM_FIELD_MAX} Zeichen lang sein.")
+        person['answers'].append(CustomField(name=question.field_name, value=answer))
     return person, None
 
 
@@ -1225,10 +1235,7 @@ def get_participants(event):
             if not ticket.is_paid and ticket_def and ticket_def.price == 0:
                 ticket.is_paid = True
 
-            extra_questions = []
-            for field in event.custom_fields:
-                extra_questions.append((field.field_name, parti.get_field(field.field_name)))
-
+            extra_questions = parti.ticket_answers(ticket, event.custom_fields)
 
             booker = parti.account or deleted_booker(parti)
             bucher = f"{booker.first_name} {booker.last_name}"
@@ -1877,8 +1884,8 @@ def book_event(event, data, getlist):
     """
     Anmeldung des angemeldeten Kontos aus Formularfeldern (Web und App-API):
     ticket_<Name> (Anzahl), person_<idx>_<slot>_<name|email|phone|birthdate>,
-    extra_<idx>_<slot> (Liste, ueber getlist), custom_<idx>, comment und
-    media_optin_event. Gibt (Teilnahme, []) oder (None, Fehlertexte) zurueck.
+    person_<idx>_<slot>_custom_<frage>, extra_<idx>_<slot> (Liste, ueber
+    getlist), comment, media_optin_event und remember_persons. Gibt (Teilnahme, []) oder (None, Fehlertexte) zurueck.
     """
     now = datetime.now()
     event_id = str(event.id)
@@ -1905,15 +1912,6 @@ def book_event(event, data, getlist):
     comment = data.get('comment') or ''
     if len(comment) > COMMENT_MAX:
         errors.append(f"Der Kommentar darf höchstens {COMMENT_MAX} Zeichen lang sein.")
-    custom_values = []
-    for idx, field in enumerate(custom_fields):
-        value = (data.get(f"custom_{idx}") or '').strip()
-        if not value:
-            errors.append(f"Bitte beantworte die Frage „{field.field_name}“.")
-        elif len(value) > CUSTOM_FIELD_MAX:
-            errors.append(f"Die Antwort auf „{field.field_name}“ darf höchstens "
-                          f"{CUSTOM_FIELD_MAX} Zeichen lang sein.")
-        custom_values.append((field.field_name, value))
 
     ticket_data = {ticket.name: {'name': ticket.name, 'desc': ticket.description,
                                  'is_extra': ticket.is_extra_ticket}
@@ -1949,7 +1947,7 @@ def book_event(event, data, getlist):
     for slot in person_slots:
         if slot['slot'] >= wanted_seats.get(slot['ticket'], 0):
             continue
-        person, error = booking_person(data, slot, first=not persons_data)
+        person, error = booking_person(data, slot, first=not persons_data, questions=custom_fields)
         if error:
             errors.append(error)
         persons_data[(slot['ticket'], slot['slot'])] = person
@@ -1970,8 +1968,6 @@ def book_event(event, data, getlist):
     new_participation.booking_ref = new_booking_ref()
     if getattr(owner_section, 'cancellation_terms_text', None):
         new_participation.cancellation_terms_accepted = now
-    for field_name, value in custom_values:
-        new_participation.custom_fields.append(CustomField(name=field_name, value=value))
 
     try:
         # Platzvergabe pro Event serialisieren: Ohne Lock lesen viele
@@ -2053,6 +2049,8 @@ def book_event(event, data, getlist):
                       "Sekunden erneut."]
 
     current_user.add_event(event)
+    if data.get('remember_persons'):
+        current_user.remember_persons([x for x in new_participation.tickets if not x.is_extra_ticket])
 
     notify_new_booking(event, current_user, new_participation)
     return new_participation, []
@@ -2079,15 +2077,6 @@ def page_details():
 
     extra_categories = [(x.name.lower(), x.name) for x in owner_section.event_categories_full]
     categories = [(None, "Alle")] + extra_categories
-    # Add Custom Fields to Registration Form
-    custom_fields = event.custom_fields
-    for idx, field in enumerate(custom_fields):
-        setattr(EventRegForm, f"custom_{idx}",
-                    StringField(field.field_name,
-                                validators=[InputRequired(), max_length(CUSTOM_FIELD_MAX)],
-                                render_kw={'maxlength': CUSTOM_FIELD_MAX}))
-
-
     ticket_stats = event.get_ticket_stats()
 
     layout = booking_layout(event)
@@ -2213,7 +2202,12 @@ def page_details():
                        and current_user.is_admin() and current_user.may_manage_event(event),
         'higest_guide_level' : higest_level,
         'registration_enabled': registration_enabled,
-        'event_custom_fields': [(str(x), y) for x, y in enumerate(event.custom_fields)],
+        'questions': event.custom_fields,
+        'custom_max': CUSTOM_FIELD_MAX,
+        'saved_persons': [{'name': x.name, 'email': x.email or '', 'phone': x.phone or '',
+                           'birthdate': x.birthdate.isoformat() if x.birthdate else ''}
+                          for x in current_user.saved_persons]
+                         if current_user.is_authenticated else [],
         'event_ticket_ids': [x.name for x in select_tickets],
         'main_tickets': main_tickets,
         'extra_tickets': extra_tickets,

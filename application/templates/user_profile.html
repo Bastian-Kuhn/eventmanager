@@ -154,6 +154,54 @@
   </div>
 </div>
 
+<!-- Gemerkte Personen -->
+<div class="row">
+  <div class="col-12 mb-4">
+    <section aria-labelledby="persons-heading" id="persons">
+      <h2 class="h4" id="persons-heading">Gemerkte Personen</h2>
+      {% if not current_user.saved_persons %}
+      <p class="text-muted">Buchst du eine Tour für weitere Personen, kannst du sie hier merken lassen.
+        Bei der nächsten Anmeldung wählst du sie dann aus, statt ihre Daten neu einzugeben.</p>
+      {% else %}
+      <p class="text-muted">Diese Personen kannst du bei einer Anmeldung auswählen. Eine neue Buchung
+        mit demselben Namen aktualisiert die Angaben.</p>
+      <div class="table-responsive">
+        <table class="table table-striped align-middle">
+          <caption class="sr-only">Gemerkte Personen für Anmeldungen</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">E-Mail</th>
+              <th scope="col">Handynummer</th>
+              <th scope="col">Geburtsdatum</th>
+              <th scope="col"><span class="sr-only">Aktion</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for person in current_user.saved_persons %}
+            <tr>
+              <th scope="row" class="font-weight-normal">{{ person.name }}</th>
+              <td>{{ person.email or '–' }}</td>
+              <td>{{ person.phone or '–' }}</td>
+              <td>{{ person.birthdate.strftime('%d.%m.%Y') if person.birthdate else '–' }}</td>
+              <td class="text-right">
+                <form method="POST" action="{{ url_for('USER.page_user_forget_person') }}" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="name" value="{{ person.name }}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger"
+                          aria-label="{{ person.name }} entfernen">Entfernen</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
 <!-- Hüttenbuchungen -->
 <div class="row">
   <div class="col-12">

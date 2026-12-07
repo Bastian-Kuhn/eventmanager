@@ -53,6 +53,18 @@ class JoinRequest(db.EmbeddedDocument):
     date = db.DateTimeField(default=datetime.now)
 
 
+class SavedPerson(db.EmbeddedDocument):
+    """Person, fuer die das Konto schon gebucht hat, zum Vorausfuellen weiterer Anmeldungen"""
+    name = db.StringField()
+    email = db.StringField()
+    phone = db.StringField()
+    birthdate = db.DateField()
+
+
+# Hoechstzahl gemerkter Personen pro Konto, die zuletzt gebuchten bleiben
+SAVED_PERSONS_MAX = 20
+
+
 def _saved(section):
     """Gespeicherte Section, sonst None (vor der Migration gibt es nur Altfelder)"""
     return section if section is not None and getattr(section, 'pk', None) is not None else None
@@ -89,6 +101,8 @@ class User(db.Document, UserMixin):
 
     event_registrations = db.ListField(field=db.ReferenceField(document_type=Event))
     favorites = db.ListField(field=db.ReferenceField(document_type=Event))
+    # Mitgebuchte Personen, neueste zuerst (remember_persons)
+    saved_persons = db.ListField(field=db.EmbeddedDocumentField(document_type=SavedPerson))
 
     pwdhash = db.StringField()
 
@@ -332,6 +346,30 @@ class User(db.Document, UserMixin):
             return False
         User.objects(id=self.id).update_one(add_to_set__favorites=event)
         return True
+
+    def remember_persons(self, tickets):
+        """
+        Personen der gebuchten Tickets merken, ausser dem Konto selbst. Gleicher
+        Name aktualisiert den alten Eintrag, ohne neue Angabe bleibt die alte.
+        Die neuesten stehen vorne.
+        """
+        own = f"{self.first_name} {self.last_name}".strip().lower()
+        persons = list(self.saved_persons)
+        for ticket in reversed(tickets):
+            name = (ticket.name_on_ticket or '').strip()
+            if not name or name.lower() == own:
+                continue
+            old = next((x for x in persons if (x.name or '').lower() == name.lower()), SavedPerson())
+            persons = [x for x in persons if x is not old]
+            # Leere Angaben fuellt die Buchung mit denen des Kontos, die merken wir nicht
+            persons.insert(0, SavedPerson(
+                name=name,
+                email=ticket.email_on_ticket if ticket.email_on_ticket != self.email else old.email,
+                phone=ticket.phone_on_ticket if ticket.phone_on_ticket != self.phone else old.phone,
+                birthdate=ticket.birthdate_on_ticket or old.birthdate))
+        persons = persons[:SAVED_PERSONS_MAX]
+        User.objects(id=self.id).update_one(set__saved_persons=persons)
+        self.saved_persons = persons
 
 
     def set_password(self, password):

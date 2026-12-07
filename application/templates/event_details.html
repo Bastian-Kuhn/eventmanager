@@ -180,16 +180,39 @@
                       data-self-birthdate="{{ current_user.birthdate.strftime('%Y-%m-%d') if current_user.birthdate else '' }}">
              <legend>Teilnehmende</legend>
              <p class="small mb-2" id="persons_hint">Trage für jede Person ihre Daten ein, damit der Tourenleiter
-             eine vollständige Teilnehmerliste hat. Leere Felder bei E-Mail und Handy übernehmen deine Daten.{% if extras_per_person %}
+             eine vollständige Teilnehmerliste hat. Leere Felder bei E-Mail und Handy übernehmen deine Daten.{% if questions %}
+             Die Fragen zur Tour beantwortest du für jede Person einzeln.{% endif %}{% if extras_per_person %}
              Zusatztickets werden auf die Person ausgestellt, bei der du sie wählst.{% endif %}</p>
+             {% if saved_persons %}
+             <script type="application/json" id="saved-persons">{{ saved_persons|tojson }}</script>
+             {% endif %}
              {% for slot in person_slots %}
              {% set prefix = 'person_%s_%s_'|format(slot.idx, slot.slot) %}
-             <fieldset class="border rounded p-2 mb-2 booking-person"
+             <fieldset class="card mb-3 booking-person" aria-labelledby="{{ prefix }}title"
                        data-select="ticket_{{ slot.ticket }}" data-slot="{{ slot.slot }}">
-              <legend class="h6 w-auto px-1 mb-1">{{ slot.ticket }}, Person {{ slot.slot + 1 }}</legend>
-              <p class="small text-muted mb-1 person-self" id="{{ prefix }}self" hidden>
+              <div class="card-header booking-person-head">
+               <h3 class="h6 mb-0" id="{{ prefix }}title">
+                <span class="booking-person-number" aria-hidden="true">{{ slot.slot + 1 }}</span>
+                <span class="booking-person-label">Person {{ slot.slot + 1 }}</span>
+                <span class="booking-person-ticket">· {{ slot.ticket }}</span>
+               </h3>
+              </div>
+              <div class="card-body">
+              <p class="small text-muted mb-2 person-self" id="{{ prefix }}self" hidden>
                 Mit deinen Daten vorausgefüllt. Nimmst du nicht selbst teil, überschreibe sie.
               </p>
+              {% if saved_persons %}
+              <div class="form-group mb-2">
+               <label for="{{ prefix }}saved">Gespeicherte Person übernehmen</label>
+               <select class="form-control person-saved" id="{{ prefix }}saved">
+                <option value="">Nicht übernehmen</option>
+                <option value="self">Ich ({{ current_user.first_name }} {{ current_user.last_name }})</option>
+                {% for person in saved_persons %}
+                <option value="{{ loop.index0 }}">{{ person.name }}</option>
+                {% endfor %}
+               </select>
+              </div>
+              {% endif %}
               <div class="form-row">
                <div class="form-group col-md-6 mb-2">
                 <label for="{{ prefix }}name">Name</label>
@@ -212,6 +235,20 @@
                        maxlength="{{ phone_max }}" autocomplete="off" value="{{ request.form.get(prefix ~ 'phone', '') }}">
                </div>
               </div>
+              {% if questions %}
+              <fieldset class="booking-person-questions">
+               <legend class="small font-weight-bold mb-1">Fragen zur Tour</legend>
+               {% for question in questions %}
+               {% set field_name = '%scustom_%s'|format(prefix, loop.index0) %}
+               <div class="form-group mb-2">
+                <label for="{{ field_name }}">{{ question.field_name }} <span class="text-danger" aria-hidden="true">*</span></label>
+                <input class="form-control person-question" id="{{ field_name }}" name="{{ field_name }}"
+                       maxlength="{{ custom_max }}" autocomplete="off" aria-required="true"
+                       value="{{ request.form.get(field_name, '') }}">
+               </div>
+               {% endfor %}
+              </fieldset>
+              {% endif %}
               {% if extras_per_person %}
               {% set field_name = 'extra_%s_%s'|format(slot.idx, slot.slot) %}
               <fieldset>
@@ -228,17 +265,15 @@
                {% endfor %}
               </fieldset>
               {% endif %}
+              </div>
              </fieldset>
              {% endfor %}
-            </fieldset>
-            {% endif %}
-            {% if event_custom_fields %}
-            <hr>
-            <fieldset class="form-group">
-             <legend>Weitere Angaben</legend>
-            {% for idx, field in event_custom_fields %}
-                {{ wtf.form_field(regform|attr('custom_'+idx)) }}
-            {% endfor %}
+             <div class="form-check">
+               <input class="form-check-input" type="checkbox" name="remember_persons" id="remember_persons" value="y"
+                      {% if not request.form or request.form.get('remember_persons') %}checked{% endif %}>
+               <label class="form-check-label" for="remember_persons">Weitere Personen in meinem Profil merken,
+                 um sie bei der nächsten Anmeldung zu übernehmen</label>
+             </div>
             </fieldset>
             {% endif %}
             <hr>
@@ -337,10 +372,28 @@
       });
     }
     persons.forEach(function (person) {
-      person.addEventListener('input', function () { person.dataset.touched = '1'; });
+      person.addEventListener('input', function (event) {
+        if (!event.target.classList.contains('person-saved')) { person.dataset.touched = '1'; }
+      });
+    });
+    // Gespeicherte Person oder die eigenen Daten in einen Block uebernehmen
+    var savedData = document.getElementById('saved-persons');
+    var saved = savedData ? JSON.parse(savedData.textContent) : [];
+    box.querySelectorAll('.person-saved').forEach(function (select) {
+      select.addEventListener('change', function () {
+        var person = select.closest('.booking-person');
+        var data = select.value === 'self' ? null : saved[Number(select.value)];
+        if (select.value === '') { return; }
+        fields.forEach(function (field) {
+          var key = 'self' + field.charAt(0).toUpperCase() + field.slice(1);
+          person.querySelector('.person-' + field).value = data ? (data[field] || '') : box.dataset[key];
+        });
+        person.dataset.touched = '1';
+      });
     });
     function update() {
       var first = true;
+      var number = 0;
       persons.forEach(function (person) {
         var select = document.getElementsByName(person.dataset.select)[0];
         var show = select && Number(select.value) > Number(person.dataset.slot);
@@ -355,8 +408,17 @@
         } else {
           name.setAttribute('aria-describedby', 'persons_hint');
         }
+        person.querySelectorAll('.person-question').forEach(function (input) {
+          input.required = show;
+        });
         if (show && first) { prefill(person); }
-        if (show) { first = false; }
+        if (show) {
+          first = false;
+          number += 1;
+          // Fortlaufend ueber alle Tickets, damit jede Person eine eigene Nummer hat
+          person.querySelector('.booking-person-number').textContent = number;
+          person.querySelector('.booking-person-label').textContent = 'Person ' + number;
+        }
       });
       box.hidden = first;
     }
