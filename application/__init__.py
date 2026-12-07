@@ -151,7 +151,12 @@ def inject_section():
     except DoesNotExist:
         # Adresse ohne Sektion: neutrales Layout ohne Links in eine Sektion
         return {'site': {'nav_color': '#2f6b3a'}, 'unknown_host': True, 't': terms()}
-    return {'t': terms(), 'site': {
+    portal = app.config.get('PORTAL_HOSTNAME')
+    # Admins der Sektion kommen aus dem Tool direkt zu deren Einstellungen im Portal
+    settings_url = f"https://{portal}/portal/sektion/{section.slug}" \
+        if portal and section.pk is not None and current_user.is_authenticated \
+        and current_user.is_admin() else None
+    return {'t': terms(), 'section_settings_url': settings_url, 'site': {
         'name': section.name,
         'nav_color': section.nav_background_color or 'grey',
         'nav_dark': dark_background(section.nav_background_color),

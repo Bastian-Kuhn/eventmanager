@@ -47,6 +47,9 @@
           {% if current_user.is_admin() %}
           <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.index') }}">Admin</a></li>
           {% endif %}
+          {% if section_settings_url %}
+          <li class="nav-item"><a class="nav-link" href="{{ section_settings_url }}">Einstellungen {{ t.gen }}</a></li>
+          {% endif %}
       {% endif %}
     </ul>
     <ul class="navbar-nav ml-auto align-items-lg-center site-nav">
