@@ -422,6 +422,7 @@ def billing_mode(slug):
             flash("Solange das Abo läuft, bleibt die Abrechnung an.", 'danger')
         else:
             section.trial_until = None
+            section.invoice_paid_until = None
             section.save()
             current_app.logger.warning("Sektion %s ohne Abrechnung, von %s", slug, current_user.email)
             flash(f"{section.name} läuft wieder ohne Abrechnung.", 'success')
@@ -442,12 +443,45 @@ def billing_mode(slug):
     return redirect(url_for('PORTAL.billing', slug=slug))
 
 
+@PORTAL.route('/sektion/<slug>/abrechnung/rechnung', methods=['POST'])
+@login_required
+def invoice_mode(slug):
+    """
+    Globaler Admin: Sektion zahlt per Rechnung ausserhalb von Stripe und ist bis
+    zum Datum freigeschaltet. Leeres Datum beendet das.
+    """
+    if not current_user.is_global_admin():
+        abort(404)
+    section = _managed_section(slug)
+    value = request.form.get('invoice_paid_until') or ''
+    if not value:
+        section.invoice_paid_until = None
+        section.save()
+        current_app.logger.warning("Sektion %s nicht mehr per Rechnung, von %s", slug, current_user.email)
+        flash(f"{section.name} zahlt nicht mehr per Rechnung.", 'success')
+        return redirect(url_for('PORTAL.billing', slug=slug))
+    try:
+        until = datetime.strptime(value, '%Y-%m-%d')
+    except ValueError:
+        flash("Bitte ein gültiges Datum angeben.", 'danger')
+        return redirect(url_for('PORTAL.billing', slug=slug))
+    section.invoice_paid_until = until.replace(hour=23, minute=59, second=59)
+    # Ohne Abrechnung waere das Datum wirkungslos: Abrechnung an, Testphase vorbei
+    if section.trial_until is None:
+        section.trial_until = datetime.now()
+    section.save()
+    current_app.logger.warning("Sektion %s per Rechnung bezahlt bis %s, von %s",
+                               slug, until.date(), current_user.email)
+    flash(f"{section.name} ist per Rechnung bezahlt bis {until:%d.%m.%Y}.", 'success')
+    return redirect(url_for('PORTAL.billing', slug=slug))
+
+
 @PORTAL.route('/sektion/<slug>/abrechnung/abo', methods=['POST'])
 @login_required
 def checkout(slug):
     """Weiter zu Stripe Checkout"""
     section = _managed_section(slug)
-    if section.is_paid:
+    if section.is_paid or section.paid_by_invoice():
         return redirect(url_for('PORTAL.billing', slug=slug))
     try:
         interval = 'year' if request.form.get('interval') == 'year' else 'month'

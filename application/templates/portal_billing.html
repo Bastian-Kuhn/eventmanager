@@ -32,6 +32,8 @@
         {% if section.is_paid %}
           Abo läuft{% if section.billing_interval == 'year' %}, jährlich{% elif section.billing_interval == 'month' %}, monatlich{% endif %}{% if section.cancel_at_period_end and section.current_period_end %}, gekündigt zum {{ section.current_period_end.strftime('%d.%m.%Y') }}{% elif section.current_period_end %}, nächste Abrechnung {{ section.current_period_end.strftime('%d.%m.%Y') }}{% endif %}
           {% if section.subscription_status == 'past_due' %}<br><strong>Die letzte Zahlung ist fehlgeschlagen.</strong>{% endif %}
+        {% elif section.paid_by_invoice(now) %}
+          Zahlung per Rechnung, freigeschaltet bis {{ section.invoice_paid_until.strftime('%d.%m.%Y') }}
         {% elif section.in_trial(now) %}
           Testphase bis {{ section.trial_until.strftime('%d.%m.%Y') }}
         {% else %}
@@ -41,6 +43,8 @@
     </dl>
     {% if not billing_enabled %}
       <p class="alert alert-info">Die Abrechnung ist hier noch nicht eingerichtet.</p>
+    {% elif section.paid_by_invoice(now) and not section.is_paid %}
+      <p>Die Rechnung kommt per E-Mail vom Betreiber.</p>
     {% elif section.is_paid %}
       <form method="post" action="{{ url_for('PORTAL.customer_portal', slug=section.slug) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -67,6 +71,22 @@
         {% endif %}
       </form>
     {% endif %}
+  {% endif %}
+
+  {% if is_global and not section.is_paid %}
+  <form method="post" action="{{ url_for('PORTAL.invoice_mode', slug=section.slug) }}" class="card card-body bg-light mt-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2 class="h6">Zahlung per Rechnung</h2>
+    <div class="form-group">
+      <label for="invoice_paid_until">Freigeschaltet bis</label>
+      <input class="form-control" type="date" id="invoice_paid_until" name="invoice_paid_until"
+             value="{{ section.invoice_paid_until.strftime('%Y-%m-%d') if section.invoice_paid_until else '' }}"
+             aria-describedby="invoice-hint">
+      <small id="invoice-hint" class="form-text text-muted">Für Sektionen, die du außerhalb von Stripe abrechnest.
+        Bis zu diesem Tag läuft {{ t.the }} ohne Abo, danach ist {{ t.it }} gesperrt. Leer lassen beendet die Zahlung per Rechnung.</small>
+    </div>
+    <button class="btn btn-primary" type="submit">Speichern</button>
+  </form>
   {% endif %}
 
   {% if is_global and section.trial_until is not none and not section.is_paid %}

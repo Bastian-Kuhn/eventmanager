@@ -6,6 +6,7 @@
   {%- elif section.subscription_status == 'past_due' %}<strong class="text-danger">Abo, letzte Zahlung fehlgeschlagen</strong>
   {%- elif section.is_paid %}Abo {{ 'jährlich' if section.billing_interval == 'year' else 'monatlich' }}
     {%- if section.cancel_at_period_end and section.current_period_end %}, <strong>gekündigt zum {{ section.current_period_end.strftime('%d.%m.%Y') }}</strong>{% endif %}
+  {%- elif section.paid_by_invoice() %}Per Rechnung bis {{ section.invoice_paid_until.strftime('%d.%m.%Y') }}
   {%- elif section.in_trial() %}Testphase bis {{ section.trial_until.strftime('%d.%m.%Y') }}
   {%- else %}<strong class="text-danger">Gesperrt, Testphase abgelaufen</strong>{% endif %}
   · {{ section.member_count or '?' }} Mitglieder</span>

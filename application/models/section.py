@@ -69,6 +69,8 @@ class Section(db.Document):
     current_period_end = db.DateTimeField()
     cancel_at_period_end = db.BooleanField(default=False)
     billing_interval = db.StringField()  # 'month' oder 'year' laut Stripe
+    # Zahlt per Rechnung ausserhalb von Stripe (Lexware), freigeschaltet bis Ende dieses Tages
+    invoice_paid_until = db.DateTimeField()
 
     # Sektionen, mit denen diese ihre Touren teilt. Wirksam nur, wenn die
     # andere Seite diese Sektion ebenfalls eingetragen hat (siehe partners)
@@ -115,11 +117,14 @@ class Section(db.Document):
     def in_trial(self, now=None):
         return bool(self.trial_until) and (now or datetime.now()) < self.trial_until
 
+    def paid_by_invoice(self, now=None):
+        return bool(self.invoice_paid_until) and (now or datetime.now()) < self.invoice_paid_until
+
     def is_active(self, now=None):
         """Darf die Sektion genutzt werden?"""
         if not current_app.config.get('SUBSCRIPTIONS_ENABLED') or self.trial_until is None:
             return True
-        return self.is_paid or self.in_trial(now)
+        return self.is_paid or self.in_trial(now) or self.paid_by_invoice(now)
 
 
 def section_from_legacy_config():

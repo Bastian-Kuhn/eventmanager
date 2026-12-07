@@ -532,6 +532,22 @@ class PortalTest(unittest.TestCase):
         # Sektionen ohne Testphase (vom globalen Admin angelegt) laufen immer
         self.assertEqual(app.test_client().get('/', base_url='https://touren.example.org').status_code, 200)
 
+    def test_invoice_unlocks_expired_section(self):
+        app.config['SUBSCRIPTIONS_ENABLED'] = True
+        self.register()
+        Section.objects(slug='neu').update_one(set__trial_until=datetime.now() - timedelta(days=1))
+        host = 'https://neu.example.org'
+        url = '/portal/sektion/neu/abrechnung/rechnung'
+        self.assertEqual(app.test_client().get('/', base_url=host).status_code, 503)
+        section_admin = self.login(self.user('a@example.org', (Section.objects.get(slug='neu'), {'admin': True})))
+        self.assertEqual(section_admin.post(url, base_url=PORTAL,
+                                            data={'invoice_paid_until': '2099-12-31'}).status_code, 404)
+        root = self.login(self.user('root@example.org', global_admin=True))
+        root.post(url, base_url=PORTAL, data={'invoice_paid_until': '2099-12-31'})
+        self.assertEqual(app.test_client().get('/', base_url=host).status_code, 200)
+        root.post(url, base_url=PORTAL, data={'invoice_paid_until': ''})
+        self.assertEqual(app.test_client().get('/', base_url=host).status_code, 503)
+
     def test_legal_pages_everywhere(self):
         app.config['SUBSCRIPTIONS_ENABLED'] = True
         self.register()
