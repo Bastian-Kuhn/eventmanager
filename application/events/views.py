@@ -966,7 +966,7 @@ def page_list():
     if filter_names:
         context['header'] = f"{', '.join(filter_names)}"
     else:
-        context['header'] = "Events"
+        context['header'] = "Touren"
     context['event_categories'] = dict(categories)
     context['event_categories_detailed'] = {**partner_categories, **categrories_detailed}
     context['search_form'] = search_form

@@ -67,9 +67,10 @@
     <div class="card-deck">
     {% for event in events %}
          <div class="card">
-           <div class="card-header" style="background-color: {{event_categories_detailed.get(event.event_category, {'color': 'red'})['color']}}; color:white;">
+           {% set category = event_categories_detailed.get(event.event_category, {'color': '#5a6169', 'name': 'Ohne Kategorie'}) %}
+           <div class="card-header" style="background-color: {{ category.color }}; color: {{ '#fff' if dark_background(category.color) else '#212529' }};">
             <b>{{ event.start_date.strftime("%d.%m.%Y") }}</b> |
-            {{ event_categories_detailed.get(event.event_category, {'name': 'not set'})['name'] }}<br>
+            {{ category.name }}<br>
             {% if event.difficulty %}
             T {{ render_dificulty(event.difficulty, 1) }} K {{ render_dificulty(event.shape, 2)}}
             {% endif %}
@@ -107,7 +108,7 @@
            </div>
            <div class="card-footer">
             {% set numbers = event.get_numbers() %}
-            <span class="badge badge-success">Anmeldungen: {{ numbers['confirmed'] + numbers['wait_for_confirm'] }} / {{numbers['total_places'] }}</span>
+            <span class="badge badge-success">Anmeldungen: {{ numbers['confirmed'] + numbers['wait_for_confirm'] }}{% if numbers['total_places'] %} / {{ numbers['total_places'] }}{% endif %}</span>
             {% if numbers['waitlist'] %}
             <span class="badge badge-warning">Warteliste: {{ numbers['waitlist'] }}</span>
             {% endif %}

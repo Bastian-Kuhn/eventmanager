@@ -324,6 +324,7 @@ def age(date):
 
 app.jinja_env.globals.update(translate_bool=translate_bool)
 app.jinja_env.globals.update(age=age)
+app.jinja_env.globals.update(dark_background=dark_background)
 
 
 def format_euro(value):
