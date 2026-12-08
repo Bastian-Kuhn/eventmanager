@@ -1040,8 +1040,10 @@ def owner_context(event):
     forced = not current_user.manages_all_events()
     if forced:
         selected.append(str(current_user.id))
-    return {'owner_choices': owner_choices(event), 'selected_owners': set(selected),
-            'owner_forced': forced}
+    selected = set(selected)
+    # Eingetragene zuerst, bei vielen Guides sind sie sonst in der Liste versteckt
+    choices = sorted(owner_choices(event), key=lambda x: str(x.id) not in selected)
+    return {'owner_choices': choices, 'selected_owners': selected, 'owner_forced': forced}
 
 
 def get_managed_event(event_id):

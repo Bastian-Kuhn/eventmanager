@@ -242,6 +242,15 @@
          <legend class="h5">Verantwortliche</legend>
          <p class="small text-muted mb-2" id="owners_hint">Verantwortliche stehen auf der Tourseite und bekommen
            die Mails zu Anmeldungen. Zur Auswahl stehen Trainer, Jugendleiter, Tourenbegleiter und Admins.</p>
+         {% if owner_choices|length > 8 %}
+         <div class="form-group mb-2">
+           <label for="owner_filter">Suchen nach Name oder E-Mail</label>
+           <input type="search" class="form-control" id="owner_filter" autocomplete="off"
+                  aria-describedby="owner_filter_status">
+           <small class="form-text text-muted" id="owner_filter_status" aria-live="polite">{{ owner_choices|length }} zur Auswahl, eingetragene stehen oben.</small>
+         </div>
+         {% endif %}
+         <div class="border rounded p-2" id="owner_list" style="max-height: 18rem; overflow-y: auto;">
          {% for user in owner_choices %}
          {% set uid = user.id|string %}
          {% set is_me = user.id == current_user.id %}
@@ -250,7 +259,7 @@
                   {% if uid in selected_owners %}checked{% endif %}
                   {% if is_me and owner_forced %}disabled aria-describedby="owner_forced_hint"{% endif %}>
            <label class="form-check-label" for="owner_{{ uid }}">
-             {{ user.first_name }} {{ user.last_name }}{% if is_me %} (ich){% endif %}
+             {{ user.first_name }} {{ user.last_name }} ({{ user.email }}){% if is_me %}, ich{% endif %}
            </label>
            {% if is_me and owner_forced %}
            <input type="hidden" name="owners" value="{{ uid }}">
@@ -259,6 +268,7 @@
            {% endif %}
          </div>
          {% endfor %}
+         </div>
         </fieldset>
         {{ wtf.form_field(form.submit) }}
 
@@ -310,6 +320,27 @@
   }
   select.addEventListener('change', sync);
   sync();
+})();
+</script>
+<script>
+// Verantwortliche: Liste nach Name oder E-Mail filtern, angehakte bleiben sichtbar
+(function(){
+  var filter = document.getElementById('owner_filter');
+  if (!filter) { return; }
+  var rows = document.querySelectorAll('#owner_list .form-check');
+  var status = document.getElementById('owner_filter_status');
+  var initial = status.textContent;
+  filter.addEventListener('input', function(){
+    var query = filter.value.trim().toLowerCase();
+    var shown = 0;
+    rows.forEach(function(row){
+      var box = row.querySelector('input[type=checkbox]');
+      var match = !query || box.checked || row.textContent.toLowerCase().indexOf(query) !== -1;
+      row.hidden = !match;
+      if (match) { shown += 1; }
+    });
+    status.textContent = query ? shown + ' Treffer' : initial;
+  });
 })();
 </script>
 {% endblock %}
