@@ -83,7 +83,6 @@ class EventForm(FlaskForm):
         validators=[Optional(), NumberRange(min=1, max=365, message="Bitte 1 bis 365 Tage")],
         render_kw={'min': 1, 'max': 365, 'inputmode': 'numeric'})
     members_only = BooleanField("Nur für Mitglieder dieser Sektion (nicht mit Partnersektionen teilen)")
-    add_guide = BooleanField("Mich beim speichern als verantwortlichen eintragen")
 
     submit = SubmitField("speichern")
 

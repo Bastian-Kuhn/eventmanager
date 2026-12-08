@@ -317,7 +317,8 @@ def save_event_form(event, form):
     apply_event(event, {
         'fields': {field: form_data[field] for field in EVENT_FORM_FIELDS if field in form_data},
         'members_only': bool(form.members_only.data),
-        'add_guide': bool(form_data.get('add_guide')),
+        'add_guide': False,
+        'owner_ids': request.form.getlist('owners'),
         'start_date': form.start_date.data,
         'end_date': form.end_date.data,
         'booking_from': form.booking_from.data,
@@ -334,7 +335,8 @@ def save_event_form(event, form):
 def apply_event(event, values):
     """
     Tour aus geprueften Werten speichern, fuer das Formular und die App-API.
-    values: fields (EVENT_FORM_FIELDS), members_only, add_guide, start_date,
+    values: fields (EVENT_FORM_FIELDS), members_only, add_guide, owner_ids
+    (Webformular, None = Verantwortliche unveraendert), start_date,
     end_date, booking_from, booking_until, hut_id, hut_rooms, custom_fields
     (Fragen als Text) und tickets (dicts wie Ticket).
     """
@@ -355,6 +357,11 @@ def apply_event(event, values):
         and not current_user.is_admin()
     if needs_approval:
         event.pending_approval = True
+
+    # Webformular: Verantwortliche aus der Auswahl, nur Konten, die es anbietet
+    if values.get('owner_ids') is not None:
+        allowed = {str(x.id): x for x in owner_choices(event)}
+        event.event_owners = [allowed[x] for x in dict.fromkeys(values['owner_ids']) if x in allowed]
 
     # Wer nicht alle Touren verwaltet, wird immer Verantwortlicher: sonst koennte er
     # die eben angelegte Tour nicht mehr bearbeiten
@@ -999,6 +1006,44 @@ def event_populate(event):
 
     return event
 
+# Rollen, die Verantwortliche einer Tour sein koennen (dazu die Admins)
+OWNER_ROLES = ('guide', 'youthguide', 'attendant')
+
+
+def owner_choices(event):
+    """
+    Konten, die als Verantwortliche der Tour waehlbar sind: Trainer, Jugendleiter,
+    Tourenbegleiter und Admins der Sektion, dazu die bisherigen Verantwortlichen.
+    Nach Namen sortiert.
+    """
+    section = section_or_none()
+    role_or_admin = {'$or': [{'role': {'$in': list(OWNER_ROLES)}}, {'admin': True}]}
+    if section is not None and section.pk is not None:
+        raw = {'memberships': {'$elemMatch': {'section': section.pk, **role_or_admin}}}
+    else:
+        raw = role_or_admin  # vor der Migration: Altfelder role/admin
+    users = {str(x.id): x for x in User.objects(disabled__ne=True, __raw__=raw)}
+    for owner in (event.event_owners if event is not None else []):
+        if isinstance(owner, User):
+            users.setdefault(str(owner.id), owner)
+    return sorted(users.values(), key=lambda x: (f"{x.first_name} {x.last_name}".lower(), x.email))
+
+
+def owner_context(event):
+    """Auswahl der Verantwortlichen fuer event_form.html"""
+    if request.form:
+        selected = request.form.getlist('owners')
+    elif event is not None and event.pk is not None:
+        selected = [str(x.id) for x in event.event_owners if isinstance(x, User)]
+    else:
+        selected = []
+    forced = not current_user.manages_all_events()
+    if forced:
+        selected.append(str(current_user.id))
+    return {'owner_choices': owner_choices(event), 'selected_owners': set(selected),
+            'owner_forced': forced}
+
+
 def get_managed_event(event_id):
     """
     Tour laden, die der angemeldete User verwalten darf, sonst 403.
@@ -1051,6 +1096,7 @@ def page_admin():
     }
 
     context['event'] = event
+    context.update(owner_context(event))
     return render_template('event_form.html', **context)
 #.
 #   . Event Delete
@@ -2289,6 +2335,8 @@ def page_create():
         'selected_rooms': request.form.getlist('hut_rooms') if request.form
                           else list(getattr(event, 'hut_rooms', None) or []),
     }
+    # Beim Klonen bleiben die Verantwortlichen der Vorlage vorausgewaehlt
+    context.update(owner_context(event))
 
     return render_template('event_form.html', **context)
 #.

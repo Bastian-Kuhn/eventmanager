@@ -1587,6 +1587,15 @@ class TourOwnerTest(AppTestCase):
         self.assertEqual(client.get(f'/event/admin?event_id={event.id}').status_code, 200)
 
 
+    def test_editor_assigns_other_leaders(self):
+        attendant = self.user('a@example.org', role='attendant')
+        trainer = self.login(self.user('g@example.org', role='guide'))
+        response = trainer.post(f'/event/admin?event_id={self.event_.id}', data={
+            **self.FORM, 'owners': [str(attendant.id), str(self.member.id)]})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual([x.id for x in Event.objects.get(id=self.event_.id).event_owners], [attendant.id])
+        self.assertEqual(self.login(attendant).get(f'/event/admin?event_id={self.event_.id}').status_code, 200)
+
 class SecurityHeaderTest(AppTestCase):
     """Grundlegende Sicherheits-Header auf Seiten und statischen Dateien"""
 

@@ -238,7 +238,28 @@
 
 <hr>
         {% if show_members_only %}{{ wtf.form_field(form.members_only) }}{% endif %}
-        {{ wtf.form_field(form.add_guide) }}
+        <fieldset class="form-group" aria-describedby="owners_hint">
+         <legend class="h5">Verantwortliche</legend>
+         <p class="small text-muted mb-2" id="owners_hint">Verantwortliche stehen auf der Tourseite und bekommen
+           die Mails zu Anmeldungen. Zur Auswahl stehen Trainer, Jugendleiter, Tourenbegleiter und Admins.</p>
+         {% for user in owner_choices %}
+         {% set uid = user.id|string %}
+         {% set is_me = user.id == current_user.id %}
+         <div class="form-check">
+           <input class="form-check-input" type="checkbox" name="owners" value="{{ uid }}" id="owner_{{ uid }}"
+                  {% if uid in selected_owners %}checked{% endif %}
+                  {% if is_me and owner_forced %}disabled aria-describedby="owner_forced_hint"{% endif %}>
+           <label class="form-check-label" for="owner_{{ uid }}">
+             {{ user.first_name }} {{ user.last_name }}{% if is_me %} (ich){% endif %}
+           </label>
+           {% if is_me and owner_forced %}
+           <input type="hidden" name="owners" value="{{ uid }}">
+           <small class="form-text text-muted mt-0" id="owner_forced_hint">Du bleibst Verantwortlicher,
+             sonst könntest du die Tour nicht mehr bearbeiten.</small>
+           {% endif %}
+         </div>
+         {% endfor %}
+        </fieldset>
         {{ wtf.form_field(form.submit) }}
 
 </form>
